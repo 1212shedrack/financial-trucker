@@ -126,6 +126,16 @@ if USE_SUPABASE_STORAGE:
             if SUPABASE_URL else ''
         ),
     )
+    SUPABASE_STORAGE_QUERYSTRING_AUTH = config(
+        'SUPABASE_STORAGE_QUERYSTRING_AUTH',
+        default=True,
+        cast=bool,
+    )
+    SUPABASE_STORAGE_URL_EXPIRE = config(
+        'SUPABASE_STORAGE_URL_EXPIRE',
+        default=604800,  # 7 days (maximum allowed for S3 presigned URLs)
+        cast=int,
+    )
     SUPABASE_STORAGE_CONFIGURED = all((
         SUPABASE_URL,
         SUPABASE_S3_ACCESS_KEY_ID,
@@ -162,8 +172,8 @@ def build_default_storage_config():
             'region_name': SUPABASE_S3_REGION,
             'addressing_style': 'path',
             'signature_version': 's3v4',
-            'querystring_auth': True,
-            'querystring_expire': 600,
+            'querystring_auth': SUPABASE_STORAGE_QUERYSTRING_AUTH,
+            'querystring_expire': SUPABASE_STORAGE_URL_EXPIRE,
             'default_acl': None,
             'file_overwrite': False,
         },
