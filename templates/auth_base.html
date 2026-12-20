@@ -12,7 +12,7 @@
   </script>
   <meta name="description" content="PFAMS — Personal Financial Analytics and Management System">
   <meta name="theme-color" content="#198754">
-  <title>{% block title %}PFAMS{% endblock %} Personal Finance</title>
+  <title>{% block title %}{% trans "Personal Finance" %}{% endblock %} · PFAMS</title>
   <link rel="manifest" href="{% static 'manifest.json' %}">
   <link rel="icon" type="image/png" href="{% static 'icons/icon-192.png' %}">
   <link href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
@@ -29,8 +29,8 @@
       position: sticky;
       top: 0;
       z-index: 1030;
-      background: var(--bs-body-bg, #fff);
-      border-bottom: 1px solid var(--bs-border-color, rgba(0,0,0,.1));
+      background: var(--color-surface);
+      border-bottom: 1px solid var(--color-divider);
       padding: 0.625rem 1.25rem;
       display: flex;
       align-items: center;
@@ -64,8 +64,9 @@
 
 <!-- Public Top Bar -->
 <header class="auth-topbar">
-  <a href="{% url 'landing' %}" class="auth-brand">
-    <i class="bi bi-wallet2"></i> PFAMS
+  <a href="{% url 'landing' %}" class="brand-mark">
+    <span class="brand-mark-icon" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
+    <span>PFAMS</span>
   </a>
   <div class="d-flex align-items-center gap-2">
     <!-- Theme Toggle -->
@@ -119,8 +120,7 @@
   // Register Service Worker (for PWA / offline assets)
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
-      .then(reg => console.log('SW registered:', reg.scope))
-      .catch(err => console.warn('SW registration failed:', err));
+      .catch(err => console.warn('Service worker registration failed:', err));
   }
 </script>
 </body>

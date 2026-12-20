@@ -36,7 +36,7 @@ class FinancialGoalForm(forms.ModelForm):
             if self.instance and self.instance.pk:
                 qs = qs.exclude(pk=self.instance.pk)
             if qs.exists():
-                raise forms.ValidationError(_('A active goal with this name already exists.'))
+                raise forms.ValidationError(_('An active goal with this name already exists.'))
         return name
 
     def clean_target_amount(self):

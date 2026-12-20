@@ -136,14 +136,22 @@ if USE_SUPABASE_STORAGE:
         default=604800,  # 7 days (maximum allowed for S3 presigned URLs)
         cast=int,
     )
-    SUPABASE_STORAGE_CONFIGURED = all((
-        SUPABASE_URL,
-        SUPABASE_S3_ACCESS_KEY_ID,
-        SUPABASE_S3_SECRET_ACCESS_KEY,
-        SUPABASE_STORAGE_BUCKET,
-        SUPABASE_S3_REGION,
-        SUPABASE_S3_ENDPOINT,
-    ))
+    # Names (never values) of required storage settings that are empty. Used
+    # only for server-side diagnostics: logs and `manage.py check_storage`.
+    SUPABASE_STORAGE_MISSING_SETTINGS = [
+        name for name, value in (
+            ('SUPABASE_URL', SUPABASE_URL),
+            ('SUPABASE_S3_ACCESS_KEY_ID', SUPABASE_S3_ACCESS_KEY_ID),
+            ('SUPABASE_S3_SECRET_ACCESS_KEY', SUPABASE_S3_SECRET_ACCESS_KEY),
+            ('SUPABASE_STORAGE_BUCKET', SUPABASE_STORAGE_BUCKET),
+            ('SUPABASE_S3_REGION', SUPABASE_S3_REGION),
+            ('SUPABASE_S3_ENDPOINT', SUPABASE_S3_ENDPOINT),
+        )
+        if not value
+    ]
+    SUPABASE_STORAGE_CONFIGURED = not SUPABASE_STORAGE_MISSING_SETTINGS
+else:
+    SUPABASE_STORAGE_MISSING_SETTINGS = []
 
 
 def build_default_storage_config():
@@ -373,6 +381,12 @@ CACHES = {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
         'LOCATION': 'pfams-cache',
     }
+}
+
+MESSAGE_TAGS = {
+    # Bootstrap has no "alert-error" class; map Django's ERROR level to the
+    # "danger" style so error flash messages are visible.
+    40: 'danger',
 }
 
 MAX_UPLOAD_SIZE = 5242880  # 5 MB

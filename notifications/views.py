@@ -42,6 +42,9 @@ class NotificationDeleteView(LoginRequiredMixin, View):
 
 
 class NotificationAPIView(LoginRequiredMixin, View):
+    def handle_no_permission(self):
+        return JsonResponse({'error': 'Authentication required.'}, status=401)
+
     def get(self, request):
         notifs = Notification.objects.filter(user=request.user).order_by('-created_at')[:20]
         data = [{

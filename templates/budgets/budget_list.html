@@ -54,7 +54,7 @@
       </div>
 
       <div class="d-flex justify-content-between align-items-center small mt-auto pt-2 border-top">
-        <span class="badge bg-{{ budget.status_class }}">{{ budget.percentage_used }}% {% trans "Used" %}</span>
+        <span class="badge bg-{{ budget.status_class }}">{{ budget.actual_percentage_used }}% {% trans "Used" %}</span>
         <span class="{% if budget.remaining_amount >= 0 %}text-muted{% else %}text-danger fw-bold{% endif %}">
           {% if budget.remaining_amount >= 0 %}
             {{ budget.remaining_amount|currency }} {% trans "left" %}

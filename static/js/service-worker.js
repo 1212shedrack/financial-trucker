@@ -1,7 +1,7 @@
 /* PFAMS Service Worker — Cache-first static, Network-first API */
-const STATIC_CACHE  = 'pfams-static-v3';
-const API_CACHE     = 'pfams-api-v3';
-const PAGE_CACHE    = 'pfams-pages-v3';
+const STATIC_CACHE  = 'pfams-static-v4';
+const API_CACHE     = 'pfams-api-v4';
+const PAGE_CACHE    = 'pfams-pages-v4';
 
 const STATIC_ASSETS = [
   '/',

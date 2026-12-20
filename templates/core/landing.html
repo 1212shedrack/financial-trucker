@@ -1,85 +1,234 @@
-{% load static %}
+{% load static i18n %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title> Personal Financial Management</title>
+  <meta name="description" content="{% trans 'PFAMS is a personal finance manager for Tanzania. Track income, expenses, mobile money wallets, budgets, savings goals and debts in Tanzanian Shillings.' %}">
+  <meta name="theme-color" content="#198754">
+  <title>PFAMS · {% trans "Personal Finance Management for Tanzania" %}</title>
+  <link rel="manifest" href="{% static 'manifest.json' %}">
+  <link rel="icon" type="image/png" href="{% static 'icons/icon-192.png' %}">
   <link href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap-icons/font/bootstrap-icons.min.css' %}" rel="stylesheet">
-  <style>
-    :root { --primary: #198754; }
-    body { font-family: 'Segoe UI', system-ui, sans-serif; }
-    .hero { background: linear-gradient(135deg, #198754 0%, #0d6efd 100%); min-height: 100vh; display: flex; align-items: center; }
-    .feature-card { border: none; border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,.08); transition: transform .2s; }
-    .feature-card:hover { transform: translateY(-4px); }
-    .feature-icon { width: 56px; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem; }
-  </style>
+  <link href="{% static 'css/style.css' %}" rel="stylesheet">
 </head>
-<body>
-<!-- Navbar -->
-<nav class="navbar navbar-expand-lg bg-white shadow-sm fixed-top">
-  <div class="container">
-    <a class="navbar-brand fw-bold text-success fs-4" href="/"><i class="bi bi-wallet2 me-2"></i>PFAMS</a>
-    <div class="ms-auto d-flex gap-2">
-      <a href="{% url 'login' %}" class="btn btn-outline-success btn-sm">Login</a>
-      <a href="{% url 'register' %}" class="btn btn-success btn-sm">Get Started</a>
+<body class="landing">
+
+<header class="landing-nav">
+  <div class="container d-flex align-items-center justify-content-between gap-3">
+    <a class="brand-mark" href="{% url 'landing' %}" aria-label="PFAMS home">
+      <span class="brand-mark-icon" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
+      <span>PFAMS</span>
+    </a>
+    <nav class="landing-links d-none d-md-flex" aria-label="{% trans 'Page sections' %}">
+      <a href="#features">{% trans "Features" %}</a>
+      <a href="#how-it-works">{% trans "How it works" %}</a>
+      <a href="#security">{% trans "Security" %}</a>
+    </nav>
+    <div class="d-flex align-items-center gap-2">
+      <a href="{% url 'login' %}" class="btn btn-link text-body fw-semibold text-decoration-none">{% trans "Sign in" %}</a>
+      <a href="{% url 'register' %}" class="btn btn-primary">{% trans "Create account" %}</a>
     </div>
   </div>
-</nav>
+</header>
 
-<!-- Hero -->
-<section class="hero text-white pt-5">
-  <div class="container text-center py-5 mt-4">
-    <div class="mb-4"><span class="badge bg-white text-success fs-6 px-3 py-2 rounded-pill"><i class="bi bi-shield-check me-1"></i>Secure & Offline Ready</span></div>
-    <h1 class="display-3 fw-bold mb-3">Take Control of<br>Your Finances</h1>
-    <p class="lead mb-5 opacity-90">Professional personal finance management designed for Tanzania.<br>Track income, expenses, budgets, goals and analytics even offline.</p>
-    <div class="d-flex gap-3 justify-content-center flex-wrap">
-      <a href="{% url 'register' %}" class="btn btn-light btn-lg px-5 fw-bold text-success shadow">
-        <i class="bi bi-rocket me-2"></i>Get Started Free
-      </a>
-      <a href="{% url 'login' %}" class="btn btn-outline-light btn-lg px-5">
-        <i class="bi bi-box-arrow-in-right me-2"></i>Login
-      </a>
-    </div>
-    <div class="mt-5 text-white-50 small">Default currency: <strong class="text-white">TZS (TSh)</strong> | Tanzanian Shilling</div>
-  </div>
-</section>
+<main>
+  <!-- Hero -->
+  <section class="landing-hero">
+    <div class="container">
+      <div class="row align-items-center g-5">
+        <div class="col-lg-6">
+          <p class="landing-eyebrow">{% trans "Personal finance for Tanzania" %}</p>
+          <h1 class="landing-title">{% trans "Know where every shilling goes." %}</h1>
+          <p class="landing-lead">
+            {% blocktrans trimmed %}
+            PFAMS brings your cash, bank accounts and mobile money into one place.
+            Record income and expenses, set budgets, plan savings goals and keep track
+            of loans, all in Tanzanian Shillings.
+            {% endblocktrans %}
+          </p>
+          <div class="d-flex flex-wrap gap-2 mt-4">
+            <a href="{% url 'register' %}" class="btn btn-primary btn-lg px-4">{% trans "Create a free account" %}</a>
+            <a href="{% url 'login' %}" class="btn btn-outline-secondary btn-lg px-4">{% trans "Sign in" %}</a>
+          </div>
+          <ul class="landing-facts">
+            <li><i class="bi bi-check2" aria-hidden="true"></i>{% trans "Free to use" %}</li>
+            <li><i class="bi bi-check2" aria-hidden="true"></i>{% trans "Works offline" %}</li>
+            <li><i class="bi bi-check2" aria-hidden="true"></i>{% trans "English and Kiswahili" %}</li>
+          </ul>
+        </div>
 
-<!-- Features -->
-<section class="py-6 bg-light py-5">
-  <div class="container">
-    <div class="text-center mb-5">
-      <h2 class="fw-bold">Everything You Need</h2>
-      <p class="text-muted">Comprehensive tools for your financial journey</p>
-    </div>
-    <div class="row g-4">
-      {% for feature in features %}
-      <div class="col-md-4 col-sm-6">
-        <div class="card feature-card h-100 p-4">
-          <div class="feature-icon bg-success bg-opacity-10 text-success"><i class="bi {{ feature.icon }}"></i></div>
-          <h5 class="fw-semibold">{{ feature.title }}</h5>
-          <p class="text-muted mb-0 small">{{ feature.desc }}</p>
+        <div class="col-lg-6">
+          <figure class="preview-panel" aria-label="{% trans 'Example of the PFAMS dashboard' %}">
+            <div class="preview-header">
+              <span class="fw-semibold">{% trans "Overview" %}</span>
+              <span class="preview-tag">{% trans "Sample data" %}</span>
+            </div>
+            <div class="preview-balance">
+              <span class="preview-label">{% trans "Total balance" %}</span>
+              <span class="preview-amount">TSh 2,450,000</span>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <div class="preview-stat">
+                  <span class="preview-label">{% trans "Income this month" %}</span>
+                  <span class="preview-value text-success">TSh 1,800,000</span>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="preview-stat">
+                  <span class="preview-label">{% trans "Expenses this month" %}</span>
+                  <span class="preview-value text-danger">TSh 1,120,000</span>
+                </div>
+              </div>
+            </div>
+            <div class="preview-list">
+              <div class="preview-row">
+                <span><i class="bi bi-phone" aria-hidden="true"></i> M-Pesa</span>
+                <span class="fw-semibold">TSh 640,000</span>
+              </div>
+              <div class="preview-row">
+                <span><i class="bi bi-bank" aria-hidden="true"></i> {% trans "Bank account" %}</span>
+                <span class="fw-semibold">TSh 1,500,000</span>
+              </div>
+              <div class="preview-row">
+                <span><i class="bi bi-cash-stack" aria-hidden="true"></i> {% trans "Cash" %}</span>
+                <span class="fw-semibold">TSh 310,000</span>
+              </div>
+            </div>
+            <div class="preview-budget">
+              <div class="d-flex justify-content-between small mb-1">
+                <span>{% trans "Food budget" %}</span>
+                <span class="text-warning fw-semibold">82%</span>
+              </div>
+              <div class="progress" role="presentation"><div class="progress-bar bg-warning" style="width:82%"></div></div>
+            </div>
+          </figure>
         </div>
       </div>
-      {% endfor %}
     </div>
-  </div>
-</section>
+  </section>
 
-<!-- CTA -->
-<section class="py-5 bg-success text-white text-center">
-  <div class="container">
-    <h2 class="fw-bold mb-3">Start Managing Your Finances Today</h2>
-    <p class="lead mb-4">Free, secure, and works offline.</p>
-    <a href="{% url 'register' %}" class="btn btn-light btn-lg px-5 fw-bold text-success">
-      <i class="bi bi-person-plus me-2"></i>Create Account
-    </a>
-  </div>
-</section>
+  <!-- Features -->
+  <section id="features" class="landing-section">
+    <div class="container">
+      <div class="section-heading">
+        <h2>{% trans "Everything you need to manage money day to day" %}</h2>
+        <p>{% trans "Built around how people in Tanzania actually pay and get paid." %}</p>
+      </div>
+      <div class="row g-4">
+        <div class="col-md-6 col-lg-4">
+          <div class="feature-item">
+            <i class="bi bi-wallet2 feature-icon" aria-hidden="true"></i>
+            <h3>{% trans "Wallets and accounts" %}</h3>
+            <p>{% trans "Track cash, bank accounts, M-Pesa, Airtel Money, Tigo Pesa and Halotel balances, and record transfers between them." %}</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="feature-item">
+            <i class="bi bi-receipt feature-icon" aria-hidden="true"></i>
+            <h3>{% trans "Income and expenses" %}</h3>
+            <p>{% trans "Record transactions with categories, payment methods and receipts. Set up recurring items such as rent or salary." %}</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="feature-item">
+            <i class="bi bi-pie-chart feature-icon" aria-hidden="true"></i>
+            <h3>{% trans "Budgets with alerts" %}</h3>
+            <p>{% trans "Set spending limits per category. PFAMS warns you at 80% of a budget and again when you go over it." %}</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="feature-item">
+            <i class="bi bi-bullseye feature-icon" aria-hidden="true"></i>
+            <h3>{% trans "Savings goals" %}</h3>
+            <p>{% trans "Plan for school fees, an emergency fund or a new business and see how much to save each month." %}</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="feature-item">
+            <i class="bi bi-bank feature-icon" aria-hidden="true"></i>
+            <h3>{% trans "Debts and loans" %}</h3>
+            <p>{% trans "Keep a record of money you owe and money owed to you, with repayments and due dates." %}</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="feature-item">
+            <i class="bi bi-bar-chart-line feature-icon" aria-hidden="true"></i>
+            <h3>{% trans "Reports and analytics" %}</h3>
+            <p>{% trans "Monthly trends, net worth and a financial health score. Export reports to CSV, Excel or PDF." %}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-<footer class="bg-dark text-white py-4 text-center">
-  <small>&copy; 2026 Personal Financial Analytics &amp; Management System. Built for Tanzania context.</small>
+  <!-- How it works -->
+  <section id="how-it-works" class="landing-section landing-section-alt">
+    <div class="container">
+      <div class="section-heading">
+        <h2>{% trans "Get started in three steps" %}</h2>
+      </div>
+      <ol class="row g-4 steps list-unstyled">
+        <li class="col-md-4">
+          <span class="step-number">1</span>
+          <h3>{% trans "Add your accounts" %}</h3>
+          <p>{% trans "Create a wallet for each place you keep money, with its current balance." %}</p>
+        </li>
+        <li class="col-md-4">
+          <span class="step-number">2</span>
+          <h3>{% trans "Record transactions" %}</h3>
+          <p>{% trans "Log income and spending as it happens, even without an internet connection." %}</p>
+        </li>
+        <li class="col-md-4">
+          <span class="step-number">3</span>
+          <h3>{% trans "Review and plan" %}</h3>
+          <p>{% trans "Use the dashboard, budgets and reports to decide where your money should go next." %}</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- Security -->
+  <section id="security" class="landing-section">
+    <div class="container">
+      <div class="row g-5 align-items-center">
+        <div class="col-lg-5">
+          <h2 class="h3 fw-bold">{% trans "Your records stay yours" %}</h2>
+          <p class="text-muted mb-0">{% trans "Financial data is personal. PFAMS is built so that each account only ever sees its own information." %}</p>
+        </div>
+        <div class="col-lg-7">
+          <ul class="security-list">
+            <li><i class="bi bi-person-lock" aria-hidden="true"></i><div><strong>{% trans "Private by default" %}</strong><span>{% trans "Every wallet, transaction and report is tied to your login and hidden from other users." %}</span></div></li>
+            <li><i class="bi bi-shield-check" aria-hidden="true"></i><div><strong>{% trans "Protected sessions" %}</strong><span>{% trans "Passwords are stored hashed, and every form is protected against cross-site request forgery." %}</span></div></li>
+            <li><i class="bi bi-download" aria-hidden="true"></i><div><strong>{% trans "Export any time" %}</strong><span>{% trans "Download a full backup of your data or export reports whenever you need them." %}</span></div></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Call to action -->
+  <section class="landing-cta">
+    <div class="container text-center">
+      <h2>{% trans "Start tracking your money today" %}</h2>
+      <p>{% trans "Create an account in under a minute. No card required." %}</p>
+      <a href="{% url 'register' %}" class="btn btn-primary btn-lg px-4">{% trans "Create a free account" %}</a>
+    </div>
+  </section>
+</main>
+
+<footer class="landing-footer">
+  <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
+    <span>&copy; {% now "Y" %} PFAMS · {% trans "Personal Financial Analytics and Management System" %}</span>
+    <nav class="d-flex gap-3" aria-label="{% trans 'Footer' %}">
+      <a href="{% url 'login' %}">{% trans "Sign in" %}</a>
+      <a href="{% url 'register' %}">{% trans "Create account" %}</a>
+      <a href="{% url 'switch_language' %}?lang=en">English</a>
+      <a href="{% url 'switch_language' %}?lang=sw">Kiswahili</a>
+    </nav>
+  </div>
 </footer>
 
 <script src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>

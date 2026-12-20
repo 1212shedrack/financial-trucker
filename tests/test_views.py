@@ -152,10 +152,13 @@ class ViewsTestCase(TestCase):
                 'Configure Supabase Storage before saving uploads.'
             ),
         ):
-            response = self.client.post(reverse('profile'), profile_data)
+            response = self.client.post(reverse('profile'), profile_data, follow=True)
 
+        # Other profile fields are kept; the user is told the photo was not stored.
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Profile photo storage is not configured')
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.full_name, 'View User')
 
     def test_income_storage_failure_returns_form_error(self):
         self.client.login(username='viewuser', password='viewpassword123')

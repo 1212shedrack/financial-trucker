@@ -32,7 +32,7 @@
       <div class="mb-3">
         <div class="d-flex justify-content-between small text-muted mb-1">
           <span>{% trans "Utilization" %}</span>
-          <strong>{{ budget.percentage_used }}%</strong>
+          <strong>{{ budget.actual_percentage_used }}%</strong>
         </div>
         <div class="progress" style="height: 12px;">
           <div class="progress-bar bg-{{ budget.status_class }}" style="width: {{ budget.percentage_used }}%;"></div>

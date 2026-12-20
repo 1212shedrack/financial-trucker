@@ -8,10 +8,16 @@ from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.core.exceptions import ImproperlyConfigured
 from django.core.mail import send_mail
+from django.db import transaction
 from django.shortcuts import render, redirect
 from django.template.loader import render_to_string
 from django.utils.encoding import force_bytes, force_str
-from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
+from django.conf import settings
+from django.utils.http import (
+    url_has_allowed_host_and_scheme,
+    urlsafe_base64_decode,
+    urlsafe_base64_encode,
+)
 from django.views import View
 from django.views.decorators.cache import never_cache
 from django.utils.decorators import method_decorator
@@ -65,7 +71,14 @@ class LoginView(View):
                 request.session.set_expiry(0)
             log_action(user, 'LOGIN', f'User logged in from {request.META.get("REMOTE_ADDR")}', request)
             messages.success(request, f'Welcome back, {user.username}!')
-            return redirect(request.GET.get('next', 'dashboard'))
+            next_url = request.POST.get('next') or request.GET.get('next')
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
+            return redirect('dashboard')
         return render(request, self.template_name, {'form': form})
 
 
@@ -102,18 +115,35 @@ class ProfileView(View):
     def post(self, request):
         if not request.user.is_authenticated:
             return redirect('login')
-        form = UserProfileForm(request.POST, request.FILES, instance=request.user.profile)
+        profile = request.user.profile
+        previous_photo = profile.profile_photo.name if profile.profile_photo else None
+        form = UserProfileForm(request.POST, request.FILES, instance=profile)
         if form.is_valid():
             try:
-                form.save()
+                # Savepoint: a storage failure inside save() must not leave the
+                # surrounding database transaction unusable.
+                with transaction.atomic():
+                    form.save()
             except ImproperlyConfigured:
+                # Photo storage is unavailable (typically missing Supabase
+                # Storage variables on Vercel). Keep the user's other profile
+                # changes instead of discarding the whole form.
                 logger.exception('Profile photo storage is not configured')
-                form.add_error(
-                    None,
+                profile.profile_photo = previous_photo
+                try:
+                    profile.save()
+                except Exception:
+                    logger.exception('Failed to save profile after photo storage error')
+                    form.add_error(None, 'Profile could not be saved. Please try again.')
+                    return render(request, self.template_name, {'form': form})
+                log_action(request.user, 'PROFILE_UPDATE', 'User updated profile (photo not stored)', request)
+                messages.warning(
+                    request,
+                    'Your profile details were saved, but the photo could not be uploaded. '
                     'Profile photo storage is not configured on the server. '
                     'Please contact the site administrator.',
                 )
-                return render(request, self.template_name, {'form': form})
+                return redirect('profile')
             except Exception:
                 logger.exception('Failed to save profile update or photo')
                 form.add_error(
@@ -171,13 +201,22 @@ class PasswordResetRequestView(View):
                 reset_url = request.build_absolute_uri(
                     f'/accounts/password-reset/confirm/{uid}/{token}/'
                 )
-                send_mail(
-                    subject='PFAMS — Password Reset',
-                    message=f'Click the link to reset your password:\n{reset_url}',
-                    from_email='noreply@pfams.com',
-                    recipient_list=[email],
-                    fail_silently=True,
-                )
+                try:
+                    send_mail(
+                        subject='PFAMS — Password Reset',
+                        message=(
+                            'We received a request to reset your PFAMS password.\n\n'
+                            f'Open this link to choose a new password:\n{reset_url}\n\n'
+                            'If you did not request this, you can ignore this email.'
+                        ),
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[email],
+                        fail_silently=False,
+                    )
+                except Exception:
+                    # Never reveal delivery problems (or whether the address
+                    # exists) to the visitor; record them for the administrator.
+                    logger.exception('Password reset email could not be sent')
             messages.info(request, 'If that email exists, a reset link has been sent.')
             return redirect('password_reset_done')
         return render(request, self.template_name, {'form': form})

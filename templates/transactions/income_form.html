@@ -35,19 +35,26 @@
             {% if form.source.errors %}<div class="text-danger small mt-1">{{ form.source.errors.0 }}</div>{% endif %}
           </div>
 
-          <div class="col-md-4">
+          <div class="col-md-6">
             <label class="form-label small fw-semibold">{% trans "Category" %}</label>
             {{ form.category }}
             {% if form.category.errors %}<div class="text-danger small mt-1">{{ form.category.errors.0 }}</div>{% endif %}
           </div>
 
-          <div class="col-md-4">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="{{ form.account.id_for_label }}">{% trans "Received Into (Account)" %}</label>
+            {{ form.account }}
+            {% if form.account.errors %}<div class="text-danger small mt-1">{{ form.account.errors.0 }}</div>{% endif %}
+            <div class="form-text">{% trans "Linking a wallet keeps its balance up to date." %}</div>
+          </div>
+
+          <div class="col-md-6">
             <label class="form-label small fw-semibold">{% trans "Date" %} *</label>
             {{ form.date }}
             {% if form.date.errors %}<div class="text-danger small mt-1">{{ form.date.errors.0 }}</div>{% endif %}
           </div>
 
-          <div class="col-md-4">
+          <div class="col-md-6">
             <label class="form-label small fw-semibold">{% trans "Payment Method" %}</label>
             {{ form.payment_method }}
             {% if form.payment_method.errors %}<div class="text-danger small mt-1">{{ form.payment_method.errors.0 }}</div>{% endif %}

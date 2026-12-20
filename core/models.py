@@ -16,6 +16,8 @@ class AuditLog(models.Model):
         ('SYNC', 'Sync'),
         ('PASSWORD_CHANGE', 'Password Change'),
         ('PROFILE_UPDATE', 'Profile Update'),
+        ('BACKUP_EXPORT', 'Backup Export'),
+        ('BACKUP_RESTORE', 'Backup Restore'),
     ]
 
     user = models.ForeignKey(

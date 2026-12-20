@@ -68,7 +68,7 @@ class UserProfileForm(forms.ModelForm):
         widgets = {
             'full_name': forms.TextInput(attrs={'class': 'form-control'}),
             'phone_number': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '+255...'}),
-            'profile_photo': forms.FileInput(attrs={'class': 'form-control'}),
+            'profile_photo': forms.FileInput(attrs={'class': 'form-control', 'accept': 'image/jpeg,image/png,image/gif'}),
             'preferred_currency': forms.Select(attrs={'class': 'form-select'}),
             'timezone': forms.Select(attrs={'class': 'form-select'}),
             'monthly_income_target': forms.NumberInput(attrs={'class': 'form-control', 'min': '0', 'step': '1000'}),

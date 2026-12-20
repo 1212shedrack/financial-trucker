@@ -19,23 +19,33 @@ def get_unread_count(user):
     return Notification.objects.filter(user=user, is_read=False).count()
 
 
+def _month_start():
+    from django.utils import timezone
+    now = timezone.localtime()
+    return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
 def send_budget_alerts(user):
-    """Check all budgets and create notifications for warnings/exceeded."""
+    """Create budget warning (>= 80%) / exceeded (> 100%) notifications.
+
+    Each alert is sent at most once per budget per calendar month, so a new
+    month's overspending is reported again (previously the first alert ever
+    sent for a category suppressed all future ones).
+    """
     from budgets.models import Budget
     budgets = Budget.objects.filter(user=user, period='monthly').select_related('category')
+    since = _month_start()
     for budget in budgets:
         if budget.is_exceeded:
-            # Only send if no recent duplicate
-            existing = Notification.objects.filter(
-                user=user,
-                notification_type='budget_exceeded',
-                title__icontains=budget.category.name,
-            ).order_by('-created_at').first()
-            if not existing:
+            title = f'Budget Exceeded: {budget.category.name}'
+            if not Notification.objects.filter(
+                user=user, notification_type='budget_exceeded', title=title,
+                created_at__gte=since,
+            ).exists():
                 create_notification(
                     user=user,
                     notification_type='budget_exceeded',
-                    title=f'Budget Exceeded: {budget.category.name}',
+                    title=title,
                     message=(
                         f'You have exceeded your {budget.category.name} budget of '
                         f'TSh {budget.amount:,.0f}. '
@@ -43,18 +53,17 @@ def send_budget_alerts(user):
                     ),
                 )
         elif budget.is_warning:
-            existing = Notification.objects.filter(
-                user=user,
-                notification_type='budget_warning',
-                title__icontains=budget.category.name,
-            ).order_by('-created_at').first()
-            if not existing:
+            title = f'Budget Alert: {budget.category.name}'
+            if not Notification.objects.filter(
+                user=user, notification_type='budget_warning', title=title,
+                created_at__gte=since,
+            ).exists():
                 create_notification(
                     user=user,
                     notification_type='budget_warning',
-                    title=f'Budget Alert: {budget.category.name}',
+                    title=title,
                     message=(
-                        f'You have used {budget.percentage_used}% of your '
+                        f'You have used {budget.actual_percentage_used}% of your '
                         f'{budget.category.name} budget. '
                         f'TSh {budget.remaining_amount:,.0f} remaining.'
                     ),
@@ -72,11 +81,14 @@ def send_recurring_alerts(user):
         next_due_date__range=[today, today + timedelta(days=3)],
     )
     for recurring in upcoming:
+        # One reminder per occurrence: match the exact title and due date so
+        # the next cycle of the same recurring item is reminded again.
         existing = Notification.objects.filter(
             user=user,
             notification_type='recurring_due',
-            title__icontains=recurring.title,
-        ).order_by('-created_at').first()
+            title=f'Upcoming: {recurring.title}',
+            message__contains=f'is due on {recurring.next_due_date}.',
+        ).exists()
         if not existing:
             create_notification(
                 user=user,
@@ -99,11 +111,14 @@ def check_goal_milestones(user):
         pct = goal.percentage_completed
         for milestone in milestones:
             if pct >= milestone:
+                # Match the exact milestone phrase. A bare "25" also matched
+                # amounts such as "TSh 250,000" and suppressed real milestones.
+                marker = 'Goal Completed!' if milestone == 100 else f'reached {milestone}% of your'
                 existing = Notification.objects.filter(
                     user=user,
                     notification_type='goal_milestone',
-                    title__icontains=goal.name,
-                    message__icontains=str(milestone),
+                    title=f'Goal Milestone: {goal.name}',
+                    message__contains=marker,
                 ).exists()
                 if not existing:
                     msg = (
@@ -112,7 +127,7 @@ def check_goal_milestones(user):
                         f'TSh {goal.current_amount:,.0f} saved of TSh {goal.target_amount:,.0f}.'
                     )
                     if milestone == 100:
-                        msg = f'🎉 Goal Completed! You have fully funded your "{goal.name}" goal!'
+                        msg = f'Goal Completed! You have fully funded your "{goal.name}" goal.'
                     create_notification(
                         user=user,
                         notification_type='goal_milestone',

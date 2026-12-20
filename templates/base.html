@@ -15,7 +15,7 @@
   <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta name="theme-color" content="#198754">
-  <title>{% block title %}PFAMS{% endblock %} Personal Finance</title>
+  <title>{% block title %}{% trans "Personal Finance" %}{% endblock %} · PFAMS</title>
   <link rel="manifest" href="{% static 'manifest.json' %}">
   <link rel="icon" type="image/png" href="{% static 'icons/icon-192.png' %}">
   <link href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
@@ -184,8 +184,8 @@
 
       <!-- Language Selector (English / Swahili) -->
       <div class="dropdown me-2 topbar-language">
-        <button class="btn btn-sm btn-light rounded-pill dropdown-toggle d-flex align-items-center gap-1 px-2" data-bs-toggle="dropdown" title="Change Language / Badili Lugha">
-          <i class="bi bi-translate text-success"></i>
+        <button class="btn btn-sm btn-light rounded-pill dropdown-toggle d-flex align-items-center gap-1 px-2" data-bs-toggle="dropdown" title="Change language / Badili lugha" aria-label="Change language / Badili lugha">
+          <i class="bi bi-translate"></i>
           <span class="fw-bold small text-uppercase ms-1">
             {% get_current_language as CURRENT_LANG %}
             {{ CURRENT_LANG|slice:":2" }}
@@ -194,13 +194,13 @@
         <ul class="dropdown-menu dropdown-menu-end shadow-sm">
           <li>
             <a class="dropdown-item d-flex align-items-center justify-content-between gap-3 {% if CURRENT_LANG == 'en' %}active fw-bold{% endif %}" href="{% url 'switch_language' %}?lang=en">
-              <span>🇬🇧 English</span>
+              <span>English</span>
               {% if CURRENT_LANG == 'en' %}<i class="bi bi-check2"></i>{% endif %}
             </a>
           </li>
           <li>
             <a class="dropdown-item d-flex align-items-center justify-content-between gap-3 {% if CURRENT_LANG == 'sw' %}active fw-bold{% endif %}" href="{% url 'switch_language' %}?lang=sw">
-              <span>🇹🇿 Kiswahili</span>
+              <span>Kiswahili</span>
               {% if CURRENT_LANG == 'sw' %}<i class="bi bi-check2"></i>{% endif %}
             </a>
           </li>
@@ -252,7 +252,7 @@
     {% for message in messages %}
     <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show mb-2" role="alert">
       {{ message }}
-      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{% trans 'Close' %}"></button>
     </div>
     {% endfor %}
   </div>
@@ -308,8 +308,7 @@
   // Register Service Worker
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
-      .then(reg => console.log('SW registered:', reg.scope))
-      .catch(err => console.warn('SW registration failed:', err));
+      .catch(err => console.warn('Service worker registration failed:', err));
   }
 </script>
 </body>

@@ -3,7 +3,9 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import ImproperlyConfigured
 from django.core.paginator import Paginator
+from django.db import transaction as db_transaction
 from django.db.models import Q, Sum
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views import View
@@ -16,6 +18,12 @@ from .services import validate_upload_file, get_upcoming_recurring
 logger = logging.getLogger('transactions')
 
 VALID_SORTS = {'-date', 'date', '-amount', 'amount'}
+
+STORAGE_UNAVAILABLE_MESSAGE = (
+    'File uploads are temporarily unavailable because file storage is not '
+    'configured on the server. Remove the attachment to save this record, '
+    'or contact the site administrator.'
+)
 
 
 def _filter_query(request):
@@ -31,23 +39,63 @@ def _user_categories(user, cat_type=None):
     return qs
 
 
+def _parse_date(value):
+    """Return a date for a YYYY-MM-DD string, or None for anything invalid."""
+    from datetime import date
+    try:
+        return date.fromisoformat(value) if value else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_decimal(value):
+    """Return a non-negative Decimal, or None for anything invalid."""
+    from decimal import InvalidOperation
+    if not value:
+        return None
+    try:
+        amount = Decimal(str(value).replace(',', ''))
+    except (InvalidOperation, ValueError):
+        return None
+    if not amount.is_finite() or amount < 0:
+        return None
+    return amount
+
+
+def _parse_int(value):
+    try:
+        return int(value) if value else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _apply_common_filters(qs, request):
-    """Apply shared filter params (category, payment, dates, amounts, sort)."""
-    if request.GET.get('category'):
-        qs = qs.filter(category_id=request.GET['category'])
-    if request.GET.get('payment_method'):
-        qs = qs.filter(payment_method=request.GET['payment_method'])
-    if request.GET.get('date_from'):
-        qs = qs.filter(date__gte=request.GET['date_from'])
-    if request.GET.get('date_to'):
-        qs = qs.filter(date__lte=request.GET['date_to'])
-    if request.GET.get('amount_min'):
-        qs = qs.filter(amount__gte=request.GET['amount_min'])
-    if request.GET.get('amount_max'):
-        qs = qs.filter(amount__lte=request.GET['amount_max'])
+    """Apply shared filter params (category, payment, dates, amounts, sort).
+
+    Every value comes straight from the query string, so malformed input is
+    ignored instead of being passed to the ORM (which would raise a 500).
+    """
+    category_id = _parse_int(request.GET.get('category'))
+    if category_id:
+        qs = qs.filter(category_id=category_id)
+    payment_method = request.GET.get('payment_method')
+    if payment_method:
+        qs = qs.filter(payment_method=payment_method)
+    date_from = _parse_date(request.GET.get('date_from'))
+    if date_from:
+        qs = qs.filter(date__gte=date_from)
+    date_to = _parse_date(request.GET.get('date_to'))
+    if date_to:
+        qs = qs.filter(date__lte=date_to)
+    amount_min = _parse_decimal(request.GET.get('amount_min'))
+    if amount_min is not None:
+        qs = qs.filter(amount__gte=amount_min)
+    amount_max = _parse_decimal(request.GET.get('amount_max'))
+    if amount_max is not None:
+        qs = qs.filter(amount__lte=amount_max)
     sort = request.GET.get('sort', '-date')
     if sort in VALID_SORTS:
-        qs = qs.order_by(sort)
+        qs = qs.order_by(sort, '-created_at')
     return qs
 
 
@@ -57,7 +105,7 @@ class IncomeListView(LoginRequiredMixin, View):
     template_name = 'transactions/income_list.html'
 
     def get(self, request):
-        qs = Income.objects.filter(user=request.user).select_related('category')
+        qs = Income.objects.filter(user=request.user).select_related('category', 'account')
         form = TransactionFilterForm(request.GET or None, user=request.user)
 
         q = request.GET.get('q', '').strip()
@@ -94,12 +142,15 @@ class IncomeCreateView(LoginRequiredMixin, View):
                 income = form.save(commit=False)
                 income.user = request.user
                 try:
-                    income.save()
-                except Exception:
+                    with db_transaction.atomic():
+                        income.save()
+                except Exception as error:
                     logger.exception('Failed to save income or attachment')
                     form.add_error(
                         None,
-                        'Income could not be saved. Please try again.',
+                        STORAGE_UNAVAILABLE_MESSAGE
+                        if isinstance(error, ImproperlyConfigured)
+                        else 'Income could not be saved. Please try again.',
                     )
                     return render(request, self.template_name, {
                         'form': form,
@@ -132,12 +183,15 @@ class IncomeUpdateView(LoginRequiredMixin, View):
                 if form.cleaned_data.get('attachment'):
                     validate_upload_file(form.cleaned_data['attachment'])
                 try:
-                    updated = form.save()
-                except Exception:
+                    with db_transaction.atomic():
+                        updated = form.save()
+                except Exception as error:
                     logger.exception('Failed to update income or attachment')
                     form.add_error(
                         None,
-                        'Income could not be saved. Please try again.',
+                        STORAGE_UNAVAILABLE_MESSAGE
+                        if isinstance(error, ImproperlyConfigured)
+                        else 'Income could not be saved. Please try again.',
                     )
                     return render(request, self.template_name, {
                         'form': form,
@@ -181,7 +235,7 @@ class ExpenseListView(LoginRequiredMixin, View):
     template_name = 'transactions/expense_list.html'
 
     def get(self, request):
-        qs = Expense.objects.filter(user=request.user).select_related('category')
+        qs = Expense.objects.filter(user=request.user).select_related('category', 'account')
 
         q = request.GET.get('q', '').strip()
         if q:
@@ -217,12 +271,15 @@ class ExpenseCreateView(LoginRequiredMixin, View):
                 expense = form.save(commit=False)
                 expense.user = request.user
                 try:
-                    expense.save()
-                except Exception:
+                    with db_transaction.atomic():
+                        expense.save()
+                except Exception as error:
                     logger.exception('Failed to save expense or receipt')
                     form.add_error(
                         None,
-                        'Expense could not be saved. Please try again.',
+                        STORAGE_UNAVAILABLE_MESSAGE
+                        if isinstance(error, ImproperlyConfigured)
+                        else 'Expense could not be saved. Please try again.',
                     )
                     return render(request, self.template_name, {
                         'form': form,
@@ -255,12 +312,15 @@ class ExpenseUpdateView(LoginRequiredMixin, View):
                 if form.cleaned_data.get('receipt'):
                     validate_upload_file(form.cleaned_data['receipt'])
                 try:
-                    updated = form.save()
-                except Exception:
+                    with db_transaction.atomic():
+                        updated = form.save()
+                except Exception as error:
                     logger.exception('Failed to update expense or receipt')
                     form.add_error(
                         None,
-                        'Expense could not be saved. Please try again.',
+                        STORAGE_UNAVAILABLE_MESSAGE
+                        if isinstance(error, ImproperlyConfigured)
+                        else 'Expense could not be saved. Please try again.',
                     )
                     return render(request, self.template_name, {
                         'form': form,
@@ -314,8 +374,8 @@ class TransactionListView(LoginRequiredMixin, View):
             income_qs = income_qs.filter(Q(source__icontains=q) | Q(description__icontains=q))
             expense_qs = expense_qs.filter(Q(description__icontains=q) | Q(notes__icontains=q))
 
-        date_from = request.GET.get('date_from')
-        date_to = request.GET.get('date_to')
+        date_from = _parse_date(request.GET.get('date_from'))
+        date_to = _parse_date(request.GET.get('date_to'))
         if date_from:
             income_qs = income_qs.filter(date__gte=date_from)
             expense_qs = expense_qs.filter(date__gte=date_from)
@@ -336,8 +396,8 @@ class TransactionListView(LoginRequiredMixin, View):
             'page_obj': page_obj,
             'q': q,
             't_type': t_type,
-            'date_from': date_from or '',
-            'date_to': date_to or '',
+            'date_from': date_from.isoformat() if date_from else '',
+            'date_to': date_to.isoformat() if date_to else '',
             'filter_query': _filter_query(request),
         })
 

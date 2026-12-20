@@ -16,6 +16,7 @@
       </div>
 
       <form method="post" novalidate>
+        {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
         {% csrf_token %}
         {% if form.non_field_errors %}
           <div class="alert alert-danger py-2 small">

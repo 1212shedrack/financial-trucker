@@ -7,11 +7,11 @@
 <!-- Summary Row -->
 <div class="row g-3 mb-4">
   <div class="col-md-4">
-    <div class="card wallet-summary-card text-white">
+    <div class="card wallet-summary-card h-100">
       <div class="card-body d-flex align-items-center gap-3">
-        <i class="bi bi-wallet2 fs-2 opacity-75"></i>
+        <i class="bi bi-wallet2 fs-2"></i>
         <div>
-          <div class="small opacity-75">{% trans "Total Balance" %}</div>
+          <div class="small">{% trans "Total Balance" %}</div>
           <div class="fs-5 fw-bold">{{ total_balance|currency }}</div>
         </div>
       </div>
@@ -139,5 +139,24 @@
     <h6 class="mb-0"><i class="bi bi-arrow-left-right me-2 text-primary"></i>{% trans "Recent Transfers" %}</h6>
     <a href="{% url 'transfer_list' %}" class="btn btn-sm btn-outline-primary">{% trans "View All" %}</a>
   </div>
+  {% if recent_transfers %}
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>{% trans "Date" %}</th><th>{% trans "From" %}</th><th>{% trans "To" %}</th><th class="text-end">{% trans "Amount" %}</th></tr></thead>
+      <tbody>
+        {% for transfer in recent_transfers %}
+        <tr>
+          <td class="text-nowrap">{{ transfer.date|date:"M d, Y" }}</td>
+          <td>{{ transfer.from_account.name }}</td>
+          <td>{{ transfer.to_account.name }}</td>
+          <td class="text-end fw-semibold text-nowrap">{{ transfer.amount|currency }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body text-center text-muted small py-4">{% trans "No transfers recorded yet." %}</div>
+  {% endif %}
 </div>
 {% endblock %}

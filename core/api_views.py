@@ -23,6 +23,44 @@ from core.serializers import (
 logger = logging.getLogger(__name__)
 
 
+def _query_date(request, name):
+    """Parse an optional YYYY-MM-DD query parameter; invalid values raise a 400."""
+    from datetime import date
+    from rest_framework.exceptions import ValidationError
+    value = request.query_params.get(name)
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise ValidationError({name: 'Use the YYYY-MM-DD date format.'})
+
+
+def _apply_date_range(qs, request):
+    date_from = _query_date(request, 'date_from')
+    date_to = _query_date(request, 'date_to')
+    if date_from:
+        qs = qs.filter(date__gte=date_from)
+    if date_to:
+        qs = qs.filter(date__lte=date_to)
+    return qs
+
+
+def _adjust_goal(goal_id, delta):
+    """Apply a contribution change to a goal's saved amount.
+
+    A delta is used (rather than recomputing from contributions) because some
+    goals carry a saved amount restored from backup that has no matching
+    contribution rows; recomputing would silently erase it.
+    """
+    from decimal import Decimal
+    goal = FinancialGoal.objects.select_for_update().get(pk=goal_id)
+    goal.current_amount = max((goal.current_amount or Decimal('0')) + delta, Decimal('0'))
+    goal.is_completed = goal.current_amount >= goal.target_amount
+    goal.save(update_fields=['current_amount', 'is_completed', 'updated_at'])
+    return goal
+
+
 class UserOwnedMixin:
     """Restrict all queryset operations to the authenticated user's data."""
     permission_classes = [permissions.IsAuthenticated]
@@ -39,13 +77,7 @@ class IncomeViewSet(UserOwnedMixin, viewsets.ModelViewSet):
     serializer_class = IncomeSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset()
-        date_from = self.request.query_params.get('date_from')
-        date_to = self.request.query_params.get('date_to')
-        if date_from:
-            qs = qs.filter(date__gte=date_from)
-        if date_to:
-            qs = qs.filter(date__lte=date_to)
+        qs = _apply_date_range(super().get_queryset(), self.request)
         return qs.order_by('-date', '-created_at')
 
 
@@ -54,13 +86,7 @@ class ExpenseViewSet(UserOwnedMixin, viewsets.ModelViewSet):
     serializer_class = ExpenseSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset()
-        date_from = self.request.query_params.get('date_from')
-        date_to = self.request.query_params.get('date_to')
-        if date_from:
-            qs = qs.filter(date__gte=date_from)
-        if date_to:
-            qs = qs.filter(date__lte=date_to)
+        qs = _apply_date_range(super().get_queryset(), self.request)
         return qs.order_by('-date', '-created_at')
 
 
@@ -122,14 +148,22 @@ class GoalViewSet(UserOwnedMixin, viewsets.ModelViewSet):
                 raise ValueError
         except Exception:
             return Response({'error': 'Invalid amount.'}, status=status.HTTP_400_BAD_REQUEST)
+        from datetime import date as date_cls
+        raw_date = request.data.get('date')
+        try:
+            contribution_date = date_cls.fromisoformat(str(raw_date)) if raw_date else date_cls.today()
+        except ValueError:
+            return Response({'error': 'Invalid date. Use YYYY-MM-DD.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not amount.is_finite() or amount.as_tuple().exponent < -2:
+            return Response({'error': 'Invalid amount.'}, status=status.HTTP_400_BAD_REQUEST)
         with db_tx.atomic():
-            GoalContribution.objects.create(goal=goal, amount=amount,
-                                             date=request.data.get('date', str(__import__('datetime').date.today())))
-            goal.current_amount += amount
-            if goal.current_amount >= goal.target_amount:
-                goal.is_completed = True
-            goal.save(update_fields=['current_amount', 'is_completed'])
-        return Response(FinancialGoalSerializer(goal).data)
+            locked = FinancialGoal.objects.select_for_update().get(pk=goal.pk)
+            GoalContribution.objects.create(goal=locked, amount=amount, date=contribution_date)
+            locked.current_amount += amount
+            if locked.current_amount >= locked.target_amount:
+                locked.is_completed = True
+            locked.save(update_fields=['current_amount', 'is_completed', 'updated_at'])
+        return Response(FinancialGoalSerializer(locked).data)
 
 
 class GoalContributionViewSet(viewsets.ModelViewSet):
@@ -146,11 +180,31 @@ class GoalContributionViewSet(viewsets.ModelViewSet):
         if goal.user != self.request.user:
             raise PermissionDenied("Cannot add contribution to another user's goal.")
         with db_tx.atomic():
+            locked = FinancialGoal.objects.select_for_update().get(pk=goal.pk)
+            contribution = serializer.save(goal=locked)
+            locked.current_amount += contribution.amount
+            if locked.current_amount >= locked.target_amount:
+                locked.is_completed = True
+            locked.save(update_fields=['current_amount', 'is_completed', 'updated_at'])
+
+    def perform_update(self, serializer):
+        from django.db import transaction as db_tx
+        previous_goal_id = serializer.instance.goal_id
+        previous_amount = serializer.instance.amount
+        with db_tx.atomic():
             contribution = serializer.save()
-            goal.current_amount += contribution.amount
-            if goal.current_amount >= goal.target_amount:
-                goal.is_completed = True
-            goal.save(update_fields=['current_amount', 'is_completed'])
+            if previous_goal_id == contribution.goal_id:
+                _adjust_goal(contribution.goal_id, contribution.amount - previous_amount)
+            else:
+                _adjust_goal(previous_goal_id, -previous_amount)
+                _adjust_goal(contribution.goal_id, contribution.amount)
+
+    def perform_destroy(self, instance):
+        from django.db import transaction as db_tx
+        goal_id, amount = instance.goal_id, instance.amount
+        with db_tx.atomic():
+            instance.delete()
+            _adjust_goal(goal_id, -amount)
 
 
 class SyncView(APIView):

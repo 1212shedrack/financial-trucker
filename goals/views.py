@@ -90,13 +90,16 @@ class GoalContributeView(LoginRequiredMixin, View):
         form = GoalContributionForm(request.POST)
         if form.is_valid():
             with db_transaction.atomic():
+                # Lock the goal row so two simultaneous contributions can't
+                # overwrite each other's update to current_amount.
+                goal = FinancialGoal.objects.select_for_update().get(pk=goal.pk)
                 contribution = form.save(commit=False)
                 contribution.goal = goal
                 contribution.save()
                 goal.current_amount = (goal.current_amount or Decimal('0')) + contribution.amount
                 if goal.current_amount >= goal.target_amount:
                     goal.is_completed = True
-                goal.save(update_fields=['current_amount', 'is_completed'])
+                goal.save(update_fields=['current_amount', 'is_completed', 'updated_at'])
             check_goal_milestones(request.user)
             messages.success(request, f'TSh {contribution.amount:,.0f} added to "{goal.name}".')
         else:
@@ -108,6 +111,6 @@ class GoalMarkCompleteView(LoginRequiredMixin, View):
     def post(self, request, pk):
         goal = get_object_or_404(FinancialGoal, pk=pk, user=request.user)
         goal.is_completed = True
-        goal.save(update_fields=['is_completed'])
-        messages.success(request, f'🎉 Goal "{goal.name}" marked as completed!')
+        goal.save(update_fields=['is_completed', 'updated_at'])
+        messages.success(request, f'Goal "{goal.name}" marked as completed.')
         return redirect('goal_list')

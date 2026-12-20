@@ -37,7 +37,7 @@
   <div class="col-lg-8">
     <div class="card shadow-sm p-4">
       <h5 class="fw-bold mb-4">{% trans "Edit Profile" %}</h5>
-      <form method="post" enctype="multipart/form-data" data-offline-type="profile">
+      <form method="post" enctype="multipart/form-data" data-offline-type="profile" novalidate>
         {% csrf_token %}
         {% if form.non_field_errors %}
           <div class="alert alert-danger py-2 small" role="alert">
@@ -48,30 +48,38 @@
           <div class="col-md-6">
             <label class="form-label small fw-semibold">{% trans "Full Name" %}</label>
             {{ form.full_name }}
+            {% if form.full_name.errors %}<div class="invalid-feedback d-block" role="alert">{{ form.full_name.errors.0 }}</div>{% endif %}
           </div>
           <div class="col-md-6">
             <label class="form-label small fw-semibold">{% trans "Phone Number" %}</label>
             {{ form.phone_number }}
+            {% if form.phone_number.errors %}<div class="invalid-feedback d-block" role="alert">{{ form.phone_number.errors.0 }}</div>{% endif %}
           </div>
           <div class="col-md-6">
             <label class="form-label small fw-semibold">{% trans "Preferred Currency" %}</label>
             {{ form.preferred_currency }}
+            {% if form.preferred_currency.errors %}<div class="invalid-feedback d-block" role="alert">{{ form.preferred_currency.errors.0 }}</div>{% endif %}
           </div>
           <div class="col-md-6">
             <label class="form-label small fw-semibold">{% trans "Timezone" %}</label>
             {{ form.timezone }}
+            {% if form.timezone.errors %}<div class="invalid-feedback d-block" role="alert">{{ form.timezone.errors.0 }}</div>{% endif %}
           </div>
           <div class="col-md-6">
             <label class="form-label small fw-semibold">{% trans "Monthly Income Target (TZS)" %}</label>
             {{ form.monthly_income_target }}
+            {% if form.monthly_income_target.errors %}<div class="invalid-feedback d-block" role="alert">{{ form.monthly_income_target.errors.0 }}</div>{% endif %}
           </div>
           <div class="col-md-6">
             <label class="form-label small fw-semibold">{% trans "Monthly Savings Target (TZS)" %}</label>
             {{ form.monthly_savings_target }}
+            {% if form.monthly_savings_target.errors %}<div class="invalid-feedback d-block" role="alert">{{ form.monthly_savings_target.errors.0 }}</div>{% endif %}
           </div>
           <div class="col-12">
             <label class="form-label small fw-semibold">{% trans "Profile Photo" %}</label>
             {{ form.profile_photo }}
+            <div class="form-text">{% trans "JPEG, PNG or GIF, up to 5 MB." %}</div>
+            {% if form.profile_photo.errors %}<div class="invalid-feedback d-block" role="alert">{{ form.profile_photo.errors.0 }}</div>{% endif %}
           </div>
           <div class="col-12 text-end mt-4">
             <button type="submit" class="btn btn-success px-4 fw-semibold">{% trans "Save Changes" %}</button>

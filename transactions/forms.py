@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from .models import Category, Income, Expense, RecurringTransaction
 
@@ -8,6 +9,30 @@ BS_SELECT = {'class': 'form-select'}
 BS_DATE = {'class': 'form-control', 'type': 'date'}
 BS_TIME = {'class': 'form-control', 'type': 'time'}
 BS_NUM = {'class': 'form-control', 'min': '0', 'step': '1'}
+
+
+def _limit_account_choices(form, user):
+    """Restrict the wallet/account dropdown to the user's own active accounts.
+
+    When editing a record that is linked to an account that has since been
+    deactivated, that account stays selectable so saving the form does not
+    silently detach the transaction from its history.
+    """
+    from accounts_wallet.models import Account
+
+    field = form.fields.get('account')
+    if field is None:
+        return
+    field.required = False
+    field.empty_label = _('Not linked to an account')
+    if user is None:
+        field.queryset = Account.objects.none()
+        return
+    account_filter = Q(user=user, is_active=True)
+    current_account_id = getattr(form.instance, 'account_id', None)
+    if current_account_id:
+        account_filter |= Q(user=user, pk=current_account_id)
+    field.queryset = Account.objects.filter(account_filter).order_by('name')
 
 
 class CategoryForm(forms.ModelForm):
@@ -45,11 +70,12 @@ class CategoryForm(forms.ModelForm):
 class IncomeForm(forms.ModelForm):
     class Meta:
         model = Income
-        fields = ['amount', 'source', 'category', 'date', 'payment_method', 'description', 'notes', 'attachment']
+        fields = ['amount', 'source', 'category', 'account', 'date', 'payment_method', 'description', 'notes', 'attachment']
         widgets = {
             'amount': forms.NumberInput(attrs={**BS_NUM, 'placeholder': '0'}),
             'source': forms.TextInput(attrs={**BS, 'placeholder': _('e.g. Monthly Salary')}),
             'category': forms.Select(attrs=BS_SELECT),
+            'account': forms.Select(attrs=BS_SELECT),
             'date': forms.DateInput(attrs=BS_DATE),
             'payment_method': forms.Select(attrs=BS_SELECT),
             'description': forms.Textarea(attrs={**BS, 'rows': 2, 'placeholder': _('Brief description')}),
@@ -60,6 +86,7 @@ class IncomeForm(forms.ModelForm):
             'amount': _('Amount (TZS)'),
             'source': _('Source / Payer'),
             'category': _('Category'),
+            'account': _('Received Into (Account)'),
             'date': _('Date'),
             'payment_method': _('Payment Method'),
             'description': _('Description'),
@@ -71,11 +98,12 @@ class IncomeForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if user:
             self.fields['category'].queryset = Category.objects.filter(
-                category_type__in=['income', 'both']
-            ).filter(
-                models_Q := __import__('django.db.models', fromlist=['Q']).Q(user=user) |
-                           __import__('django.db.models', fromlist=['Q']).Q(is_default=True)
+                Q(user=user) | Q(is_default=True),
+                category_type__in=['income', 'both'],
             )
+        else:
+            self.fields['category'].queryset = Category.objects.filter(is_default=True)
+        _limit_account_choices(self, user)
         self.fields['category'].required = False
         self.fields['attachment'].required = False
 
@@ -89,11 +117,12 @@ class IncomeForm(forms.ModelForm):
 class ExpenseForm(forms.ModelForm):
     class Meta:
         model = Expense
-        fields = ['amount', 'description', 'category', 'date', 'time', 'payment_method', 'notes', 'receipt']
+        fields = ['amount', 'description', 'category', 'account', 'date', 'time', 'payment_method', 'notes', 'receipt']
         widgets = {
             'amount': forms.NumberInput(attrs={**BS_NUM, 'placeholder': '0'}),
             'description': forms.TextInput(attrs={**BS, 'placeholder': _('e.g. Grocery shopping')}),
             'category': forms.Select(attrs=BS_SELECT),
+            'account': forms.Select(attrs=BS_SELECT),
             'date': forms.DateInput(attrs=BS_DATE),
             'time': forms.TimeInput(attrs=BS_TIME),
             'payment_method': forms.Select(attrs=BS_SELECT),
@@ -104,6 +133,7 @@ class ExpenseForm(forms.ModelForm):
             'amount': _('Amount (TZS)'),
             'description': _('Description'),
             'category': _('Category'),
+            'account': _('Paid From (Account)'),
             'date': _('Date'),
             'time': _('Time'),
             'payment_method': _('Payment Method'),
@@ -114,11 +144,13 @@ class ExpenseForm(forms.ModelForm):
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         if user:
-            from django.db.models import Q
             self.fields['category'].queryset = Category.objects.filter(
                 Q(user=user, category_type__in=['expense', 'both']) |
                 Q(is_default=True, category_type__in=['expense', 'both'])
             )
+        else:
+            self.fields['category'].queryset = Category.objects.filter(is_default=True)
+        _limit_account_choices(self, user)
         self.fields['category'].required = False
         self.fields['time'].required = False
         self.fields['receipt'].required = False

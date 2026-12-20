@@ -39,6 +39,25 @@ class DebtForm(forms.ModelForm):
             'notes': _('Notes'),
         }
 
+    def clean_principal_amount(self):
+        amount = self.cleaned_data.get('principal_amount')
+        if amount is not None and amount <= 0:
+            raise forms.ValidationError(_('Principal amount must be greater than zero.'))
+        return amount
+
+    def clean_interest_rate(self):
+        rate = self.cleaned_data.get('interest_rate')
+        if rate is not None and rate < 0:
+            raise forms.ValidationError(_('Interest rate cannot be negative.'))
+        return rate
+
+    def clean(self):
+        cleaned = super().clean()
+        start, due = cleaned.get('start_date'), cleaned.get('due_date')
+        if start and due and due < start:
+            self.add_error('due_date', _('Due date cannot be before the start date.'))
+        return cleaned
+
 
 class DebtRepaymentForm(forms.ModelForm):
     class Meta:
@@ -60,3 +79,9 @@ class DebtRepaymentForm(forms.ModelForm):
             'payment_method': _('Payment Method'),
             'notes': _('Notes'),
         }
+
+    def clean_amount(self):
+        amount = self.cleaned_data.get('amount')
+        if amount is not None and amount <= 0:
+            raise forms.ValidationError(_('Payment amount must be greater than zero.'))
+        return amount
