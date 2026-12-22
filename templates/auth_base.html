@@ -10,11 +10,10 @@
       if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme;
     })();
   </script>
-  <meta name="description" content="PFAMS — Personal Financial Analytics and Management System">
+  <meta name="description" content="Personal Financial Analytics and Management System">
   <meta name="theme-color" content="#198754">
-  <title>{% block title %}{% trans "Personal Finance" %}{% endblock %} · PFAMS</title>
+  <title>{% block title %}{% trans "Personal Finance" %}{% endblock %}</title>
   <link rel="manifest" href="{% static 'manifest.json' %}">
-  <link rel="icon" type="image/png" href="{% static 'icons/icon-192.png' %}">
   <link href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap-icons/font/bootstrap-icons.min.css' %}" rel="stylesheet">
   <link href="{% static 'css/style.css' %}" rel="stylesheet">
@@ -64,10 +63,6 @@
 
 <!-- Public Top Bar -->
 <header class="auth-topbar">
-  <a href="{% url 'landing' %}" class="brand-mark">
-    <span class="brand-mark-icon" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
-    <span>PFAMS</span>
-  </a>
   <div class="d-flex align-items-center gap-2">
     <!-- Theme Toggle -->
     <button class="btn btn-sm btn-light rounded-circle theme-toggle" id="themeToggle"

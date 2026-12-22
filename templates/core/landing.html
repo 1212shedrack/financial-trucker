@@ -4,11 +4,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="{% trans 'PFAMS is a personal finance manager for Tanzania. Track income, expenses, mobile money wallets, budgets, savings goals and debts in Tanzanian Shillings.' %}">
+  <meta name="description" content="{% trans 'A personal finance manager for Tanzania. Track income, expenses, mobile money wallets, budgets, savings goals and debts in Tanzanian Shillings.' %}">
   <meta name="theme-color" content="#198754">
-  <title>PFAMS · {% trans "Personal Finance Management for Tanzania" %}</title>
+  <title>{% trans "Personal Finance Management for Tanzania" %}</title>
   <link rel="manifest" href="{% static 'manifest.json' %}">
-  <link rel="icon" type="image/png" href="{% static 'icons/icon-192.png' %}">
   <link href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap-icons/font/bootstrap-icons.min.css' %}" rel="stylesheet">
   <link href="{% static 'css/style.css' %}" rel="stylesheet">
@@ -17,10 +16,6 @@
 
 <header class="landing-nav">
   <div class="container d-flex align-items-center justify-content-between gap-3">
-    <a class="brand-mark" href="{% url 'landing' %}" aria-label="PFAMS home">
-      <span class="brand-mark-icon" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
-      <span>PFAMS</span>
-    </a>
     <nav class="landing-links d-none d-md-flex" aria-label="{% trans 'Page sections' %}">
       <a href="#features">{% trans "Features" %}</a>
       <a href="#how-it-works">{% trans "How it works" %}</a>
@@ -43,7 +38,7 @@
           <h1 class="landing-title">{% trans "Know where every shilling goes." %}</h1>
           <p class="landing-lead">
             {% blocktrans trimmed %}
-            PFAMS brings your cash, bank accounts and mobile money into one place.
+            Bring your cash, bank accounts and mobile money into one place.
             Record income and expenses, set budgets, plan savings goals and keep track
             of loans, all in Tanzanian Shillings.
             {% endblocktrans %}
@@ -60,7 +55,7 @@
         </div>
 
         <div class="col-lg-6">
-          <figure class="preview-panel" aria-label="{% trans 'Example of the PFAMS dashboard' %}">
+          <figure class="preview-panel" aria-label="{% trans 'Example dashboard' %}">
             <div class="preview-header">
               <span class="fw-semibold">{% trans "Overview" %}</span>
               <span class="preview-tag">{% trans "Sample data" %}</span>
@@ -136,7 +131,7 @@
           <div class="feature-item">
             <i class="bi bi-pie-chart feature-icon" aria-hidden="true"></i>
             <h3>{% trans "Budgets with alerts" %}</h3>
-            <p>{% trans "Set spending limits per category. PFAMS warns you at 80% of a budget and again when you go over it." %}</p>
+            <p>{% trans "Set spending limits per category and receive warnings at 80% of a budget and again when you go over it." %}</p>
           </div>
         </div>
         <div class="col-md-6 col-lg-4">
@@ -196,7 +191,7 @@
       <div class="row g-5 align-items-center">
         <div class="col-lg-5">
           <h2 class="h3 fw-bold">{% trans "Your records stay yours" %}</h2>
-          <p class="text-muted mb-0">{% trans "Financial data is personal. PFAMS is built so that each account only ever sees its own information." %}</p>
+          <p class="text-muted mb-0">{% trans "Financial data is personal. This system is built so that each account only ever sees its own information." %}</p>
         </div>
         <div class="col-lg-7">
           <ul class="security-list">
@@ -221,7 +216,7 @@
 
 <footer class="landing-footer">
   <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
-    <span>&copy; {% now "Y" %} PFAMS · {% trans "Personal Financial Analytics and Management System" %}</span>
+    <span>&copy; {% now "Y" %} · {% trans "Personal Financial Analytics and Management System" %}</span>
     <nav class="d-flex gap-3" aria-label="{% trans 'Footer' %}">
       <a href="{% url 'login' %}">{% trans "Sign in" %}</a>
       <a href="{% url 'register' %}">{% trans "Create account" %}</a>
