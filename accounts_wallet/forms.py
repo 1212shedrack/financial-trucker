@@ -26,6 +26,52 @@ class AccountForm(forms.ModelForm):
             'notes': _('Notes'),
         }
 
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The owner is never a form field, so Django's built-in unique
+        # validation skips the (user, name) constraint. Keep a reference to
+        # the owner so the duplicate check below can enforce it per user.
+        self.user = user or (self.instance.user if self.instance.pk else None)
+        self._original_name = self.instance.name if self.instance.pk else None
+
+    def clean_name(self):
+        name = (self.cleaned_data.get('name') or '').strip()
+        if not name:
+            raise forms.ValidationError(_('Please enter an account name.'))
+        # Existing data can contain names that differ only by letter case
+        # (e.g. "Tigo" and "tigo"). Saving such an account without renaming it
+        # must keep working, so only check names that actually change.
+        unchanged = (
+            self._original_name is not None
+            and name.lower() == self._original_name.lower()
+        )
+        if self.user is not None and not unchanged:
+            duplicates = Account.objects.filter(user=self.user, name__iexact=name)
+            if self.instance.pk:
+                duplicates = duplicates.exclude(pk=self.instance.pk)
+            existing = duplicates.first()
+            if existing is not None:
+                if existing.is_active:
+                    raise forms.ValidationError(
+                        _('You already have an account named "%(name)s". '
+                          'Please choose a different name.'),
+                        code='duplicate_name',
+                        params={'name': existing.name},
+                    )
+                raise forms.ValidationError(
+                    _('An inactive account named "%(name)s" already exists. '
+                      'Reactivate it from the Inactive Accounts section or '
+                      'choose a different name.'),
+                    code='duplicate_inactive_name',
+                    params={'name': existing.name},
+                )
+        return name
+
+
+DUPLICATE_ACCOUNT_MESSAGE = _(
+    'You already have an account with this name. Please choose a different name.'
+)
+
 
 class TransferForm(forms.ModelForm):
     class Meta:

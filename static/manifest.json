@@ -1,6 +1,6 @@
 {
-  "name": "PFAMS — Personal Finance",
-  "short_name": "PFAMS",
+  "name": "Personal Finance",
+  "short_name": "Personal Finance",
   "description": "Personal Financial Analytics and Management System",
   "start_url": "/dashboard/",
   "display": "standalone",

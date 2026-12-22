@@ -53,6 +53,10 @@ class SupabaseDatabaseConfigTests(SimpleTestCase):
                 'https://project.supabase.co/storage/v1/s3'
             ),
             SUPABASE_S3_REGION='us-east-1',
+            # Defined only when USE_SUPABASE_STORAGE is on in the environment,
+            # so patch them too to keep this test environment-independent.
+            SUPABASE_STORAGE_QUERYSTRING_AUTH=True,
+            SUPABASE_STORAGE_URL_EXPIRE=604800,
         ):
             storage = settings_module.build_default_storage_config()
 

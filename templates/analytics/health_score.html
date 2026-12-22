@@ -92,26 +92,26 @@
       <div class="col-md-3">
         <div class="p-2 border rounded bg-light">
           <div class="small text-muted">{% trans "Est. Daily Spending" %}</div>
-          <div class="fw-bold text-danger">TSh {{ forecast.avg_daily_expense|floatformat:0 }}</div>
+          <div class="fw-bold text-danger">{{ forecast.avg_daily_expense|currency }}</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="p-2 border rounded bg-light">
           <div class="small text-muted">{% trans "Projected 30D Expense" %}</div>
-          <div class="fw-bold text-danger">TSh {{ forecast.projected_expense|floatformat:0 }}</div>
+          <div class="fw-bold text-danger">{{ forecast.projected_expense|currency }}</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="p-2 border rounded bg-light">
           <div class="small text-muted">{% trans "Current Liquid Balance" %}</div>
-          <div class="fw-bold text-success">TSh {{ forecast.current_liquid_balance|floatformat:0 }}</div>
+          <div class="fw-bold text-success">{{ forecast.current_liquid_balance|currency }}</div>
         </div>
       </div>
       <div class="col-md-3">
         <div class="p-2 border rounded bg-light">
           <div class="small text-muted">{% trans "Projected End Balance" %}</div>
           <div class="fw-bold {% if forecast.projected_end_balance < 0 %}text-danger{% else %}text-primary{% endif %}">
-            TSh {{ forecast.projected_end_balance|floatformat:0 }}
+            {{ forecast.projected_end_balance|currency }}
           </div>
         </div>
       </div>

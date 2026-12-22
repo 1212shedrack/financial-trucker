@@ -1,8 +1,45 @@
+from django.db.models import Q
 from rest_framework import serializers
+from accounts_wallet.models import Account
 from transactions.models import Category, Income, Expense, RecurringTransaction
 from budgets.models import Budget
 from goals.models import FinancialGoal, GoalContribution
 from notifications.models import Notification
+
+
+def _request_user(serializer):
+    request = serializer.context.get('request')
+    user = getattr(request, 'user', None)
+    return user if user is not None and user.is_authenticated else None
+
+
+class UserScopedFieldsMixin:
+    """Limit related-object choices to records the requesting user may use.
+
+    Without this, a client could submit the primary key of another user's
+    private category, wallet or goal and link it to their own records (and
+    read its name back through fields such as category_name).
+    """
+
+    def get_fields(self):
+        fields = super().get_fields()
+        user = _request_user(self)
+        if 'category' in fields and hasattr(fields['category'], 'queryset'):
+            fields['category'].queryset = (
+                Category.objects.filter(Q(user=user) | Q(is_default=True))
+                if user else Category.objects.none()
+            )
+        if 'account' in fields and hasattr(fields['account'], 'queryset'):
+            fields['account'].queryset = (
+                Account.objects.filter(user=user, is_active=True)
+                if user else Account.objects.none()
+            )
+        if 'goal' in fields and hasattr(fields['goal'], 'queryset'):
+            fields['goal'].queryset = (
+                FinancialGoal.objects.filter(user=user)
+                if user else FinancialGoal.objects.none()
+            )
+        return fields
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -12,13 +49,13 @@ class CategorySerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'is_default']
 
 
-class IncomeSerializer(serializers.ModelSerializer):
+class IncomeSerializer(UserScopedFieldsMixin, serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True, default='')
     payment_method_display = serializers.CharField(source='get_payment_method_display', read_only=True)
 
     class Meta:
         model = Income
-        fields = ['id', 'amount', 'source', 'category', 'category_name', 'date',
+        fields = ['id', 'amount', 'source', 'category', 'category_name', 'account', 'date',
                   'payment_method', 'payment_method_display', 'description', 'notes',
                   'created_at', 'updated_at']
         read_only_fields = ['id', 'created_at', 'updated_at']
@@ -29,13 +66,13 @@ class IncomeSerializer(serializers.ModelSerializer):
         return value
 
 
-class ExpenseSerializer(serializers.ModelSerializer):
+class ExpenseSerializer(UserScopedFieldsMixin, serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True, default='')
     payment_method_display = serializers.CharField(source='get_payment_method_display', read_only=True)
 
     class Meta:
         model = Expense
-        fields = ['id', 'amount', 'description', 'category', 'category_name', 'date',
+        fields = ['id', 'amount', 'description', 'category', 'category_name', 'account', 'date',
                   'time', 'payment_method', 'payment_method_display', 'notes',
                   'created_at', 'updated_at']
         read_only_fields = ['id', 'created_at', 'updated_at']
@@ -46,7 +83,7 @@ class ExpenseSerializer(serializers.ModelSerializer):
         return value
 
 
-class RecurringTransactionSerializer(serializers.ModelSerializer):
+class RecurringTransactionSerializer(UserScopedFieldsMixin, serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True, default='')
 
     class Meta:
@@ -57,7 +94,7 @@ class RecurringTransactionSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at']
 
 
-class BudgetSerializer(serializers.ModelSerializer):
+class BudgetSerializer(UserScopedFieldsMixin, serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True)
     spent_amount = serializers.DecimalField(max_digits=15, decimal_places=2, read_only=True)
     remaining_amount = serializers.DecimalField(max_digits=15, decimal_places=2, read_only=True)
@@ -74,7 +111,7 @@ class BudgetSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at']
 
 
-class GoalContributionSerializer(serializers.ModelSerializer):
+class GoalContributionSerializer(UserScopedFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = GoalContribution
         fields = ['id', 'goal', 'amount', 'date', 'notes', 'created_at']

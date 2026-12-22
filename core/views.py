@@ -1,3 +1,4 @@
+import ipaddress
 import logging
 from decimal import Decimal
 from datetime import date, timedelta
@@ -22,16 +23,33 @@ from .models import AuditLog
 logger = logging.getLogger('core')
 
 
+def _valid_ip(value):
+    try:
+        return str(ipaddress.ip_address((value or '').strip()))
+    except ValueError:
+        return None
+
+
 def get_client_ip(request):
+    """Best-effort client IP. X-Forwarded-For is client-controlled, so the
+    value is validated before it is stored in the GenericIPAddressField."""
     x_forwarded = request.META.get('HTTP_X_FORWARDED_FOR')
     if x_forwarded:
-        return x_forwarded.split(',')[0].strip()
-    return request.META.get('REMOTE_ADDR')
+        candidate = _valid_ip(x_forwarded.split(',')[0])
+        if candidate:
+            return candidate
+    return _valid_ip(request.META.get('REMOTE_ADDR'))
 
 
 def log_action(user, action, description, request=None):
+    """Write an audit entry. Auditing must never break the user's request."""
     ip = get_client_ip(request) if request else None
-    AuditLog.objects.create(user=user, action=action, description=description, ip_address=ip)
+    try:
+        AuditLog.objects.create(
+            user=user, action=action, description=description[:2000], ip_address=ip,
+        )
+    except Exception:
+        logger.exception('Could not write audit log entry (%s)', action)
 
 
 def landing_view(request):
@@ -55,12 +73,19 @@ def switch_language_view(request):
     """Switch user language preference (English vs Swahili)."""
     from django.conf import settings
     from django.utils import translation
+    from django.utils.http import url_has_allowed_host_and_scheme
     lang_code = request.GET.get('lang', 'en')
     if lang_code in ['en', 'sw']:
         translation.activate(lang_code)
         if hasattr(request, 'session'):
             request.session['_language'] = lang_code
-        redirect_to = request.META.get('HTTP_REFERER', '/dashboard/')
+        redirect_to = request.META.get('HTTP_REFERER', '')
+        if not url_has_allowed_host_and_scheme(
+            redirect_to,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            redirect_to = '/dashboard/' if request.user.is_authenticated else '/'
         response = redirect(redirect_to)
         response.set_cookie(settings.LANGUAGE_COOKIE_NAME, lang_code)
         return response

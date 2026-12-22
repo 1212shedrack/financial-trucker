@@ -9,6 +9,10 @@ from decimal import Decimal
 
 from django.utils import timezone
 
+from transactions.models import PAYMENT_METHODS
+
+VALID_PAYMENT_METHODS = {code for code, _label in PAYMENT_METHODS}
+
 
 class ReportService:
     def __init__(self, user, date_from=None, date_to=None):
@@ -267,6 +271,17 @@ class ReportService:
                 if t_type not in ('income', 'expense'):
                     row_errors.append(f'Row {i}: Type must be "income" or "expense"')
 
+                description_value = row.get('description', '')
+                max_length = 200 if t_type == 'income' else 300
+                if not description_value:
+                    row_errors.append(f'Row {i}: Description is required')
+                elif len(description_value) > max_length:
+                    row_errors.append(
+                        f'Row {i}: Description is longer than {max_length} characters'
+                    )
+                if amount is not None and amount >= Decimal('10000000000000'):
+                    row_errors.append(f'Row {i}: Amount is too large')
+
                 if row_errors:
                     invalid_rows.append({'row': i, 'data': row, 'errors': row_errors})
                     errors.extend(row_errors)
@@ -287,7 +302,11 @@ class ReportService:
                         'amount': row.get('amount', '0').replace(',', ''),
                         'type': t_type,
                         'category': row.get('category', ''),
-                        'payment_method': row.get('payment_method', 'cash').lower(),
+                        'payment_method': (
+                            row.get('payment_method', 'cash').lower()
+                            if row.get('payment_method', 'cash').lower() in VALID_PAYMENT_METHODS
+                            else 'other'
+                        ),
                         'notes': row.get('notes', ''),
                         'is_duplicate': is_duplicate,
                     })
@@ -314,6 +333,11 @@ class ReportService:
                     continue
 
                 try:
+                    # A savepoint per row: on PostgreSQL a failed INSERT
+                    # aborts the surrounding transaction, so without this one
+                    # bad row would make every following row (and the whole
+                    # import) fail.
+                    savepoint = db_transaction.savepoint()
                     amount = Decimal(row['amount'])
                     cat_name = row.get('category', '').strip()
                     category = None
@@ -344,8 +368,10 @@ class ReportService:
                             payment_method=row.get('payment_method', 'cash'),
                             notes=row.get('notes', ''),
                         )
+                    db_transaction.savepoint_commit(savepoint)
                     imported += 1
                 except Exception:
+                    db_transaction.savepoint_rollback(savepoint)
                     skipped += 1
 
         return {'imported': imported, 'skipped': skipped, 'duplicates': duplicates}

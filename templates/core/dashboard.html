@@ -174,7 +174,7 @@
           <div class="progress">
             <div class="progress-bar bg-{{ budget.status_class }}" style="width:{{ budget.percentage_used }}%"></div>
           </div>
-          <small class="text-{{ budget.status_class }}">{{ budget.percentage_used }}% used</small>
+          <small class="text-{{ budget.status_class }}">{{ budget.actual_percentage_used }}% {% trans "used" %}</small>
         </div>
         {% endfor %}
       {% else %}

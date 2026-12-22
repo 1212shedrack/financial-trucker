@@ -122,11 +122,18 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ monthly_trends|json_script:"analytics-trends-data" }}
+{{ category_breakdown|json_script:"analytics-categories-data" }}
+{{ payment_dist|json_script:"analytics-payment-data" }}
+{{ income_sources|json_script:"analytics-income-data" }}
 <script>
-const trendsData    = {{ monthly_trends_json|safe }};
-const categoriesData = {{ category_breakdown_json|safe }};
-const paymentData   = {{ payment_dist_json|safe }};
-const incomeData   = {{ income_sources_json|safe }};
+// json_script escapes "<", ">" and "&", so user-entered category names and
+// income sources can't break out of the script block.
+const readJSON = (id) => JSON.parse(document.getElementById(id).textContent);
+const trendsData     = readJSON('analytics-trends-data');
+const categoriesData = readJSON('analytics-categories-data');
+const paymentData    = readJSON('analytics-payment-data');
+const incomeData     = readJSON('analytics-income-data');
 const analyticsCharts = [];
 const analyticsChartTheme = () => window.ThemeManager?.colors?.() || {
   text: '#212529', muted: '#6c757d', border: '#dee2e6', grid: '#e9ecef'

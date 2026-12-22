@@ -8,6 +8,13 @@ from analytics.services import FinancialAnalyticsService
 from core.views import _get_date_range
 
 
+class JSONLoginRequiredMixin(LoginRequiredMixin):
+    """For JSON endpoints: answer 401 instead of redirecting to the login page."""
+
+    def handle_no_permission(self):
+        return JsonResponse({'error': 'Authentication required.'}, status=401)
+
+
 class AnalyticsDashboardView(LoginRequiredMixin, View):
     template_name = 'analytics/dashboard.html'
 
@@ -27,6 +34,10 @@ class AnalyticsDashboardView(LoginRequiredMixin, View):
 
         context = {
             'summary': summary,
+            'monthly_trends': monthly_trends,
+            'category_breakdown': category_breakdown,
+            'payment_dist': payment_dist,
+            'income_sources': income_sources,
             'monthly_trends_json': json.dumps(monthly_trends),
             'category_breakdown_json': json.dumps(category_breakdown),
             'payment_dist_json': json.dumps(payment_dist),
@@ -41,7 +52,7 @@ class AnalyticsDashboardView(LoginRequiredMixin, View):
         return render(request, self.template_name, context)
 
 
-class AnalyticsSummaryAPIView(LoginRequiredMixin, View):
+class AnalyticsSummaryAPIView(JSONLoginRequiredMixin, View):
     def get(self, request):
         service = FinancialAnalyticsService(request.user)
         range_param = request.GET.get('range', 'month')
@@ -49,20 +60,24 @@ class AnalyticsSummaryAPIView(LoginRequiredMixin, View):
         return JsonResponse(service.get_summary(date_from, date_to))
 
 
-class MonthlyTrendsAPIView(LoginRequiredMixin, View):
+class MonthlyTrendsAPIView(JSONLoginRequiredMixin, View):
     def get(self, request):
         service = FinancialAnalyticsService(request.user)
-        months = int(request.GET.get('months', 12))
+        try:
+            months = int(request.GET.get('months', 12))
+        except (TypeError, ValueError):
+            months = 12
+        months = max(1, min(months, 60))
         return JsonResponse(service.get_monthly_trends(months))
 
 
-class CategoryBreakdownAPIView(LoginRequiredMixin, View):
+class CategoryBreakdownAPIView(JSONLoginRequiredMixin, View):
     def get(self, request):
         service = FinancialAnalyticsService(request.user)
         return JsonResponse({'data': service.get_expense_by_category()})
 
 
-class InsightsAPIView(LoginRequiredMixin, View):
+class InsightsAPIView(JSONLoginRequiredMixin, View):
     def get(self, request):
         service = FinancialAnalyticsService(request.user)
         return JsonResponse({'insights': service.generate_insights()})

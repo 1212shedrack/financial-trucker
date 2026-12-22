@@ -30,7 +30,7 @@
             </td>
             <td class="fw-semibold">{{ event.title }}</td>
             <td><span class="badge bg-light text-dark">{{ event.category }}</span></td>
-            <td class="text-end fw-bold">TSh {{ event.amount|floatformat:0 }}</td>
+            <td class="text-end fw-bold">{{ event.amount|currency }}</td>
             <td class="text-center">
               <span class="badge bg-{{ event.badge_class }} text-uppercase">{{ event.type }}</span>
             </td>

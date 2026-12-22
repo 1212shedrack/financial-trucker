@@ -65,18 +65,30 @@ class Budget(models.Model):
         return self.amount - self.spent_amount
 
     @property
+    def usage_ratio(self):
+        """Exact spent/limit ratio as a Decimal (uncapped)."""
+        if not self.amount:
+            return Decimal('0')
+        return self.spent_amount / self.amount
+
+    @property
     def percentage_used(self):
-        if self.amount == 0:
-            return 0
-        pct = int((self.spent_amount / self.amount) * 100)
-        return min(pct, 100)
+        """Usage percentage for progress bars (capped at 100)."""
+        return min(int(self.usage_ratio * 100), 100)
+
+    @property
+    def actual_percentage_used(self):
+        """Uncapped usage percentage, e.g. 135 when 35% over budget."""
+        return int(self.usage_ratio * 100)
 
     @property
     def is_warning(self):
-        return 80 <= self.percentage_used < 100
+        """80% or more of the limit used, but not over it (includes exactly 100%)."""
+        return Decimal('0.8') <= self.usage_ratio and not self.is_exceeded
 
     @property
     def is_exceeded(self):
+        """Spending is above the budget limit (more than 100%)."""
         return self.spent_amount > self.amount
 
     @property
